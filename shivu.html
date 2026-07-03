@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Football Tactical AI Engine Pro</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#001219;
+  color:white;
+  text-align:center;
+}
+
+h1{
+  color:#00f5ff;
+  text-shadow:0 0 15px #00f5ff;
+}
+
+/* FIELD */
+.field{
+  width:1000px;
+  height:560px;
+  margin:auto;
+  background:linear-gradient(green,#0a5c2f);
+  border:3px solid white;
+  border-radius:10px;
+  position:relative;
+  overflow:hidden;
+}
+
+/* CENTER LINE */
+.field::before{
+  content:"";
+  position:absolute;
+  width:2px;
+  height:100%;
+  background:white;
+  left:50%;
+}
+
+/* GOAL POSTS */
+.goal{
+  position:absolute;
+  width:20px;
+  height:120px;
+  background:white;
+  top:220px;
+}
+
+.leftGoal{left:0;}
+.rightGoal{right:0;}
+
+/* BALL */
+.ball{
+  width:14px;
+  height:14px;
+  border-radius:50%;
+  background:white;
+  position:absolute;
+  transition:0.4s ease;
+}
+
+/* PLAYER */
+.player{
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  position:absolute;
+  font-size:10px;
+  line-height:32px;
+  cursor:pointer;
+  transition:0.4s;
+}
+
+.teamA{background:#00f5ff;}
+.teamB{background:#ff2e63;}
+
+/* PANEL */
+#panel{
+  width:90%;
+  margin:auto;
+  padding:10px;
+  border:2px solid #00f5ff;
+  border-radius:10px;
+  text-align:left;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>⚽ Football Tactical AI Engine (Final Pro)</h1>
+
+<div class="field" id="field">
+
+  <!-- GOALS -->
+  <div class="goal leftGoal"></div>
+  <div class="goal rightGoal"></div>
+
+  <div class="ball" id="ball" style="left:480px;top:270px;"></div>
+
+</div>
+
+<div id="panel">
+<div id="info">Click player to pass</div>
+<div id="analysis"></div>
+</div>
+
+<script>
+
+const field=document.getElementById("field");
+const ball=document.getElementById("ball");
+const info=document.getElementById("info");
+const analysis=document.getElementById("analysis");
+
+let players=[];
+
+/* ---------------- PLAYER ---------------- */
+
+function player(x,y,label,team){
+ let p=document.createElement("div");
+ p.className="player "+team;
+ p.style.left=x+"px";
+ p.style.top=y+"px";
+ p.innerText=label;
+
+ let obj={el:p,x,y,team};
+ players.push(obj);
+
+ p.onclick=()=>pass(obj);
+
+ field.appendChild(p);
+}
+
+/* ---------------- PASS ENGINE ---------------- */
+
+function pass(p){
+
+ let bx=p.x+16;
+ let by=p.y+16;
+
+ ball.style.left=bx+"px";
+ ball.style.top=by+"px";
+
+ // ⚽ TEAM MOVES AS UNIT (KEY FIX)
+ shiftTeam(p.team);
+
+ // ⚔️ OPPONENT PRESS
+ opponentPress(bx,by);
+
+ // 📊 ANALYSIS
+ analyzePass(bx,by);
+
+ // 🥅 GOAL CHECK
+ checkGoal(bx,by);
+}
+
+/* ---------------- TEAM SHIFTING ---------------- */
+
+function shiftTeam(team){
+
+ players.forEach(pl=>{
+   if(pl.team===team){
+
+     let dir = team==="teamA" ? 20 : -20;
+
+     pl.x += dir;
+     pl.el.style.left = pl.x + "px";
+   }
+ });
+}
+
+/* ---------------- PRESSING AI ---------------- */
+
+function opponentPress(bx,by){
+
+ let closest=null;
+ let min=99999;
+
+ players.forEach(p=>{
+   if(p.team==="teamB"){
+     let d=Math.hypot(p.x-bx,p.y-by);
+     if(d<min){
+       min=d;
+       closest=p;
+     }
+   }
+ });
+
+ if(closest){
+
+   closest.x = bx-10;
+   closest.y = by-10;
+
+   closest.el.style.left=closest.x+"px";
+   closest.el.style.top=closest.y+"px";
+
+   if(min<50){
+     info.innerText="⚠ INTERCEPTION!";
+     ball.style.left=closest.x+"px";
+     ball.style.top=closest.y+"px";
+   }
+ }
+}
+
+/* ---------------- GOAL SYSTEM ---------------- */
+
+function checkGoal(bx,by){
+
+ // right goal
+ if(bx>980 && by>220 && by<340){
+   info.innerText="🔥 GOAL SCORED!";
+ }
+
+ // left goal
+ if(bx<20 && by>220 && by<340){
+   info.innerText="🔥 OWN GOAL / COUNTER GOAL!";
+ }
+}
+
+/* ---------------- ANALYSIS ---------------- */
+
+function analyzePass(bx,by){
+
+ let min=99999;
+ let pressure=0;
+
+ players.forEach(p=>{
+   if(p.team==="teamB"){
+     let d=Math.hypot(p.x-bx,p.y-by);
+     if(d<min) min=d;
+     if(d<120) pressure++;
+   }
+ });
+
+ let risk=(1/(1+min))*100 + pressure*6;
+
+ let verdict="";
+
+ if(risk<30) verdict="✔ SAFE PASS";
+ else if(risk<60) verdict="⚠ MODERATE RISK";
+ else verdict="❌ HIGH RISK";
+
+ analysis.innerHTML=`
+📊 PASS ANALYSIS<br><br>
+Risk: ${risk.toFixed(1)}%<br>
+Pressure: ${pressure}<br>
+Nearest Defender: ${min.toFixed(1)}px<br><br>
+<b>${verdict}</b>
+`;
+}
+
+/* ---------------- FORMATION ---------------- */
+
+function teamA(){
+ player(50,270,"GK","teamA");
+ [100,200,300,400].forEach(y=>player(170,y,"D","teamA"));
+ [180,270,360].forEach(y=>player(330,y,"M","teamA"));
+ [120,270,420].forEach(y=>player(500,y,"F","teamA"));
+}
+
+function teamB(){
+ [120,220,320,420].forEach(y=>player(820,y,"D","teamB"));
+ [180,270,360].forEach(y=>player(670,y,"M","teamB"));
+ [200,340].forEach(y=>player(560,y,"F","teamB"));
+ player(930,270,"GK","teamB");
+}
+
+/* INIT */
+teamA();
+teamB();
+
+</script>
+
+</body>
+</html>
